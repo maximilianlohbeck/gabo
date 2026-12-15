@@ -427,7 +427,15 @@ function apply(S,pid,a){
 }
 
 /* ---------- network (PeerJS, host-authoritative) ---------- */
-const OPTS=window.GABO_PEER_OPTS||{debug:0};
+/* Relay (TURN) servers: used only when a direct connection between two devices is blocked. */
+const TURN=[];
+const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},...TURN];
+const OPTS=window.GABO_PEER_OPTS||{debug:0,config:{iceServers:ICE}};
+let wake=null;
+async function keepAwake(){try{if(navigator.wakeLock&&!wake&&document.visibilityState==='visible'){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!peer)return;keepAwake();
+  try{if(peer.disconnected&&!peer.destroyed)peer.reconnect()}catch(e){}
+  if(!isHost&&everJoined&&!hostConn&&!peer.destroyed&&!peer.disconnected)connectHost()});
 let peer=null,isHost=false,code='',myName='',hostConn=null,connected=false,everJoined=false;
 let G=null,H=null;
 const clients=new Map();
@@ -482,7 +490,7 @@ function migrate(oldP,newP){H=JSON.parse(JSON.stringify(H).split('"'+oldP+'"').j
 function flashNote(t){const n=$('#note');n.textContent=t;n.classList.remove('hidden');clearTimeout(flashNote.t);flashNote.t=setTimeout(()=>n.classList.add('hidden'),3500)}
 function setConn(c,txt){connected=c;$('#cdot').classList.toggle('on',c);$('#ctext').textContent=txt||(c?'Verbunden':'Verbinde …')}
 function showGame(){
-  everJoined=true;
+  everJoined=true;keepAwake();
   $('#joinView').classList.add('hidden');$('#gameView').classList.remove('hidden');
   $('#shareBtn').classList.remove('hidden');$('#cchip').classList.remove('hidden');$('#ticker').classList.remove('hidden');
   $('#topTitle').innerHTML='Tisch <span class="code">'+esc(code)+'</span>';
@@ -556,11 +564,12 @@ function startClient(c){
   if(noLib())return;
   code=c;isHost=false;
   $('#joinNote').textContent='Verbinde mit Tisch '+code+' …';$$('#joinView button').forEach(b=>b.disabled=true);
-  peer=new Peer(OPTS);
+  tries=0;peer=new Peer(OPTS);
   peer.on('open',()=>connectHost());
   peer.on('disconnected',()=>{setTimeout(()=>{try{if(!peer.destroyed)peer.reconnect()}catch(e){}},2000)});
   peer.on('error',e=>{
     if(e.type==='peer-unavailable'){
+      if(!everJoined&&tries<2){hostConn=null;setTimeout(()=>{if(!hostConn&&peer&&!peer.destroyed)connectHost()},2500);return}
       if(!everJoined){peer.destroy();peer=null;joinErr(`<div class="warn">Kein offener Tisch mit dem Code ${esc(code)} gefunden. Stimmt der Code, und ist der Gastgeber online?</div>`)}
       else{setConn(false,'Gastgeber weg, warte …');hostConn=null;setTimeout(()=>{if(!hostConn&&peer&&!peer.destroyed)connectHost()},3000)}
       return;
@@ -573,11 +582,14 @@ function startClient(c){
     if(e.type==='browser-incompatible')joinErr('<div class="warn">Dieser Browser unterstützt keine direkten Verbindungen (WebRTC).</div>');
   });
 }
+let tries=0;
 function connectHost(){
-  const c=peer.connect(peerId(code),{reliable:true,serialization:'json'});hostConn=c;
+  const c=peer.connect(peerId(code),{reliable:true,serialization:'json'});hostConn=c;tries++;
+  if(!everJoined&&tries>1)$('#joinNote').textContent='Verbinde mit Tisch '+code+' … (Versuch '+tries+')';
   const timer=setTimeout(()=>{if(hostConn===c&&!c.open){try{c.close()}catch(e){}hostConn=null;
-    if(!everJoined){peer.destroy();peer=null;joinErr('<div class="warn">Die Verbindung zum Gastgeber kam nicht zustande. Versucht es noch einmal, notfalls in einem anderen WLAN oder mit mobilen Daten.</div>')}
-    else setTimeout(()=>{if(!hostConn&&peer&&!peer.destroyed)connectHost()},2000)}},20000);
+    if(!everJoined&&tries<2){connectHost();return}
+    if(!everJoined){peer.destroy();peer=null;joinErr('<div class="warn">Die Verbindung zum Gastgeber kam nicht zustande. Öffne den Link in Safari oder Chrome (nicht im WhatsApp- oder Instagram-Browser) und versuch es noch einmal, notfalls mit mobilen Daten statt WLAN oder umgekehrt.</div>')}
+    else setTimeout(()=>{if(!hostConn&&peer&&!peer.destroyed)connectHost()},2000)}},15000);
   c.on('open',()=>{clearTimeout(timer);setConn(true);c.send({type:'hello',pid:PID,n:myName})});
   c.on('data',m=>{
     if(!m||typeof m!=='object')return;
