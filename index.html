@@ -209,7 +209,7 @@ summary{cursor:pointer;font-weight:700;min-height:28px;font-size:18px}
         <div>
           <p>Jeder bekommt 4 verdeckte Karten und sieht sich am Anfang 2 davon an. Wer am Ende die wenigsten Punkte hat, gewinnt.</p>
           <p><b>Zug:</b> Ziehe vom Stapel oder nimm die oberste Ablagekarte. Tausche sie gegen eine deiner Karten oder lege eine gezogene Stapelkarte direkt ab.</p>
-          <p><b>Fähigkeiten</b> gelten nur, wenn die Karte frisch vom Stapel gezogen und direkt abgelegt wird.</p>
+          <p><b>Fähigkeiten</b> gelten nur, wenn die Karte frisch vom Stapel gezogen und direkt abgelegt wird. Du kannst sie auch einfach ablegen, ohne die Fähigkeit zu nutzen.</p>
           <p><b>Zwischenwerfen:</b> Passt eine deiner Karten oder die eines Gegners zum Wert der obersten Ablagekarte, darf man sie jederzeit dazuwerfen, aber nur der Schnellste. Wer zu spät kommt oder falsch liegt, bekommt eine Strafkarte. Wirfst du die Karte eines Gegners, gibst du ihm eine deiner Karten.</p>
           <p><b>Gabo:</b> Statt zu ziehen rufst du Gabo. Alle anderen haben noch einen Zug, dann wird aufgedeckt. Gewinnt der Rufer nicht, zählen seine Punkte doppelt.</p>
           <p><b>Langzeitspiel:</b> Der Gastgeber legt ein Punkteziel fest, zum Beispiel 300. Gespielt wird Runde um Runde, bis jemand das Ziel erreicht. Dann gewinnt, wer die wenigsten Punkte hat.</p>
@@ -370,7 +370,7 @@ function apply(S,pid,a){
     nextTurn(S);return}
   case 'discard':{
     if(!isCur||S.tp!=='drawn')return;const c=S.pend;S.pend=null;toDisc(S,c);mv(S,'pend','disc',c,1);
-    const ab=abil(c);addLog(S,`${n} legt ${cname(c)} ab${ab?' und darf: '+ABTXT[ab]:''}.`);
+    const ab=a.x?null:abil(c);addLog(S,`${n} legt ${cname(c)} ab${ab?' und darf: '+ABTXT[ab]:a.x&&abil(c)?' (ohne Fähigkeit)':''}.`);
     if(!ab){nextTurn(S);return}
     if(ab==='a6'){const nc=draw(S);if(nc==null){nextTurn(S);return}S.pend=nc;S.tp='a6';mv(S,'deck','pend',nc,0,pid,450);return}
     S.tp=ab;return}
@@ -680,7 +680,7 @@ function prompt(S){
       case 'start':h='Du bist dran';t='Ziehe vom Stapel oder nimm die oberste Ablagekarte. Oder ruf Gabo, wenn du glaubst, die wenigsten Punkte zu haben.';
         acts=[B('draw','Vom Stapel ziehen','pri'),B('take','Ablage nehmen','',!S.disc.length),B('cabo','Gabo!','red',!!S.cabo)];break;
       case 'drawn':{const ab=abil(S.pend);h=`Du hast ${pc} gezogen`;t=`Tippe eine deiner Karten an, um zu tauschen, oder lege sie ab${ab?`. Fähigkeit: <b>${ABTXT[ab]}</b>`:''}.`;
-        acts=[B('discard',ab?'Ablegen und Fähigkeit nutzen':'Ablegen','pri')];if(!has)acts.push(B('place','Aufnehmen'));break}
+        acts=[B('discard',ab?'Ablegen und Fähigkeit nutzen':'Ablegen','pri')];if(ab)acts.push(B('discard0','Nur ablegen'));if(!has)acts.push(B('place','Aufnehmen'));break}
       case 'took':h=`${pc} von der Ablage`;t='Tippe die Karte an, die du dafür abgibst.';if(!has)acts=[B('place','Aufnehmen','pri')];break;
       case 'a6':h=`Die 6 bringt dir ${pc}`;t='Du musst sie behalten. Tippe die Karte an, die du dafür ablegst.';if(!has)acts=[B('place','Aufnehmen','pri')];break;
       case 'a4':h='Karten mischen';t='Wessen Karten willst du durchmischen?';acts=opps.map(p=>B('shuf',esc(nm(S,p)),'',false,p)).concat(B('pass','Nicht nutzen'));break;
@@ -873,6 +873,7 @@ document.addEventListener('click',e=>{
       case 'place':send({t:'swap',s:-1});return;
       case 'shuf':case 'skipP':if(okPid(arg))send({t:act,p:arg});return;
       case 'draw':case 'take':case 'cabo':case 'discard':case 'pass':send({t:act});return;
+      case 'discard0':send({t:'discard',x:1});return;
     }
     return;
   }
