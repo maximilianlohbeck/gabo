@@ -428,8 +428,8 @@ function apply(S,pid,a){
 
 /* ---------- network (PeerJS, host-authoritative) ---------- */
 /* Relay (TURN) servers: used only when a direct connection between two devices is blocked. */
-const TURN=[];
-const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},...TURN];
+const TURN=[{urls:['turn:global.relay.metered.ca:80','turn:global.relay.metered.ca:80?transport=tcp','turn:global.relay.metered.ca:443','turns:global.relay.metered.ca:443?transport=tcp'],username:'7aef09d5544998680e3e51e6',credential:'d7MTRlux3kIjiTsV'}];
+const ICE=[{urls:'stun:stun.l.google.com:19302'},...TURN];
 const OPTS=window.GABO_PEER_OPTS||{debug:0,config:{iceServers:ICE}};
 let wake=null;
 async function keepAwake(){try{if(navigator.wakeLock&&!wake&&document.visibilityState==='visible'){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch(e){}}
