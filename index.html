@@ -147,7 +147,35 @@ summary{cursor:pointer;font-weight:700;min-height:28px;font-size:18px}
 #note{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:#161616;border:1px solid var(--line2);color:#fff;padding:12px 18px;border-radius:16px;z-index:9;max-width:92vw;overflow-wrap:anywhere;box-shadow:0 10px 30px rgba(0,0,0,.6)}
 @media(max-width:1000px){.lower{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr)}.join{grid-template-columns:minmax(0,1fr)}.hero:not(.solo) .fan{display:none}.hero.solo .fan .card{--w:76px}.hero.solo .fan{height:170px}.curve{width:100%;opacity:.4}:root{--r:22px}.seat{padding:16px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* animations */
+.fly{position:fixed;margin:0!important;z-index:50;pointer-events:none;transform-origin:0 0;will-change:transform}
+@keyframes flip{from{transform:perspective(600px) rotateY(90deg)}to{transform:none}}
+.flip{animation:flip .38s ease-out both}
+@keyframes turnIn{from{opacity:0;transform:translateY(12px)}}
+.turnIn h2{animation:turnIn .45s ease-out both}
+.turnIn p{animation:turnIn .45s .08s ease-out both}
+@keyframes pulse{from{box-shadow:0 0 0 0 rgba(255,255,255,.45)}to{box-shadow:0 0 0 22px rgba(255,255,255,0)}}
+.pulse{animation:pulse 1s ease-out 2}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-7px) rotate(-4deg)}40%{transform:translateX(7px) rotate(4deg)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+.shake{animation:shake .5s ease-in-out 2;box-shadow:0 0 0 3px var(--down)!important}
+@keyframes lift{0%,100%{transform:none}25%,75%{transform:translateY(-16px) scale(1.08)}}
+.lift{animation:lift 1.4s ease-in-out;z-index:2}
+@keyframes shufA{0%,100%{transform:none}20%{transform:translateX(18px) rotate(6deg)}45%{transform:translateX(-18px) rotate(-6deg)}70%{transform:translateX(10px) rotate(3deg)}}
+@keyframes shufB{0%,100%{transform:none}20%{transform:translateX(-16px) rotate(-5deg)}45%{transform:translateX(16px) rotate(5deg)}70%{transform:translateX(-8px)}}
+.shuf:nth-child(odd){animation:shufA .9s ease-in-out}
+.shuf:nth-child(even){animation:shufB .9s ease-in-out}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.15)}100%{transform:scale(1)}}
+.pop{animation:pop .5s ease-out}
+.dstack{position:relative}
+.dstack .under{position:absolute;inset:0;transform:rotate(-4deg);opacity:.8}
+.banner{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:60}
+.banner div{text-align:center;background:rgba(0,0,0,.82);border:1.5px solid var(--ink);border-radius:28px;padding:22px 40px;box-shadow:0 20px 60px rgba(0,0,0,.7)}
+.banner b{display:block;font-size:clamp(44px,10vw,96px);line-height:1;font-weight:800;letter-spacing:-.03em}
+.banner span{display:block;color:var(--mute);margin-top:8px;font-size:18px}
+.banner.sm b{font-size:clamp(26px,5vw,40px)}
+@keyframes ban{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1.04)}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.96)}}
+.banner div{animation:ban var(--bd,1.6s) ease-out both}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -244,9 +272,9 @@ function face(id){
   return `<span class="cr">${RN(r)}<i>${su}</i></span><span class="cc">${big}︎</span><span class="cv">${val(id)}</span>`;
 }
 function cardHTML(id,o={}){
-  const at=o.p!=null?` data-p="${esc(o.p)}" data-s="${o.s|0}"`:'';
+  const at=(o.p!=null?` data-p="${esc(o.p)}" data-s="${o.s|0}"`:'')+(o.loc?` data-loc="${esc(o.loc)}"`:'')+(o.st?` style="${esc(o.st)}"`:'');
   const cls=o.cls||'';
-  if(o.empty)return `<div class="card empty ${cls}"></div>`;
+  if(o.empty)return `<div class="card empty ${cls}"${at}></div>`;
   const tag=o.click?'button':'div',bt=o.click?' type="button"':'';
   if(!o.up||id==null)return `<${tag} class="card back ${cls}"${at}${bt} aria-label="Verdeckte Karte"></${tag}>`;
   return `<${tag} class="card face ${isRed(id)?'red':''} ${id>=52?'jk':''} ${cls}"${at}${bt} aria-label="${esc(cname(id))}">${face(id)}</${tag}>`;
@@ -254,13 +282,17 @@ function cardHTML(id,o={}){
 $('#fan').innerHTML=[[40,-24],[0,-12],[52,0],[24,12],[39,24]].map(([id,r],i)=>cardHTML(id,{up:true}).replace('class="card','style="transform:translateX(-50%) rotate('+r+'deg) translateY('+(Math.abs(r)*.6)+'px);z-index:'+i+'" class="card')).join('');
 
 /* ---------- game engine (host only) ---------- */
-function newState(){return{v:0,ph:'lobby',seats:[],names:{},tot:{},last:{},goal:0,over:false,rd:0,st:0,hands:{},deck:[],disc:[],cur:0,tp:'start',pend:null,qs:null,cabo:null,skip:[],ready:[],lock:false,gives:[],fl:null,hl:null,log:[],ack:{},res:null,ev:0}}
+function newState(){return{fx:null,v:0,ph:'lobby',seats:[],names:{},tot:{},last:{},goal:0,over:false,rd:0,st:0,hands:{},deck:[],disc:[],cur:0,tp:'start',pend:null,qs:null,cabo:null,skip:[],ready:[],lock:false,gives:[],fl:null,hl:null,log:[],ack:{},res:null,ev:0}}
 const nm=(S,p)=>S.names[p]||'?';
 function addLog(S,m){S.log.push(m);if(S.log.length>8)S.log.splice(0,S.log.length-8)}
 function hil(S,cells){S.ev++;S.hl={id:S.ev,c:cells}}
+const hl_=(p,s)=>'h:'+p+':'+s;
+function fxp(S,o){if(S.fxl)S.fxl.push(o)}
+function mv(S,f,t,c,u,m,d){fxp(S,{k:'mv',f,t,c:c==null?null:c,u:u?1:0,m:m||null,d:d||0})}
+function act(S,fn){S.fxl=[];try{fn()}finally{if(S.fxl.length){S.ev++;S.fx={id:S.ev,l:S.fxl.slice(0,48)}}delete S.fxl}}
 function flash(S,p,s,c){S.ev++;S.fl={id:S.ev,p,s,c}}
 function draw(S){
-  if(!S.deck.length&&S.disc.length>1){const top=S.disc.pop();S.deck=shuffle(S.disc);S.disc=[top];addLog(S,'Ablagestapel wurde neu gemischt.')}
+  if(!S.deck.length&&S.disc.length>1){const top=S.disc.pop();S.deck=shuffle(S.disc);S.disc=[top];addLog(S,'Ablagestapel wurde neu gemischt.');fxp(S,{k:'ban',t:'Neu gemischt',s:1})}
   return S.deck.length?S.deck.pop():null;
 }
 function place(h,c){const i=h.indexOf(null);if(i>=0){h[i]=c;return i}h.push(c);return h.length-1}
@@ -274,7 +306,8 @@ function startRound(S,present){
   for(const p of order){S.names[p]=present.get(p);if(S.tot[p]==null)S.tot[p]=0}
   S.seats=order;S.rd++;S.deck=shuffle([...Array(54).keys()]);S.hands={};
   for(const p of order)S.hands[p]=[S.deck.pop(),S.deck.pop(),S.deck.pop(),S.deck.pop()];
-  S.disc=[S.deck.pop()];S.ph='setup';S.ready=[];S.cur=S.st%order.length;S.st++;
+  for(let i=0;i<4;i++)order.forEach((p,j)=>mv(S,'deck',hl_(p,i),null,0,null,(i*order.length+j)*90));
+  S.disc=[S.deck.pop()];mv(S,'deck','disc',S.disc[0],1,null,(4*order.length)*90+150);S.ph='setup';S.ready=[];S.cur=S.st%order.length;S.st++;
   S.tp='start';S.pend=null;S.qs=null;S.cabo=null;S.skip=[];S.lock=false;S.gives=[];S.res=null;S.fl=null;S.hl=null;
   S.log=[];addLog(S,`Runde ${S.rd}: Schaut euch zwei eurer Karten an.`);
   return true;
@@ -297,15 +330,15 @@ function endRound(S){
   for(const p of S.seats){let add=sums[p],dbl=false;if(p===S.cabo&&sums[p]>min){dbl=true;if(add>0)add*=2}
     S.res[p]={pts:sums[p],add,dbl,win:sums[p]===min};S.tot[p]=(S.tot[p]||0)+add;S.last[p]=add}
   const ws=S.seats.filter(p=>sums[p]===min),w=ws.map(p=>nm(S,p)).join(' & ');
-  addLog(S,`Aufgedeckt! ${w} ${ws.length>1?'gewinnen':'gewinnt'} die Runde mit ${min} Punkten.`);
+  addLog(S,`Aufgedeckt! ${w} ${ws.length>1?'gewinnen':'gewinnt'} die Runde mit ${min} Punkten.`);fxp(S,{k:'ban',t:'Aufgedeckt!',x:`${w} ${ws.length>1?'gewinnen':'gewinnt'} mit ${min} Punkten`});
   if(S.cabo&&S.res[S.cabo].dbl)addLog(S,`${nm(S,S.cabo)} hat Gabo gerufen und nicht gewonnen: Punkte verdoppelt.`);
   if(S.goal>0&&Object.values(S.tot).some(t=>t>=S.goal)){
-    S.over=true;const lo=Math.min(...Object.values(S.tot));
+    S.over=true;fxp(S,{k:'ban',t:'Spiel vorbei',x:'Das Punkteziel ist erreicht',dl:1700});const lo=Math.min(...Object.values(S.tot));
     const champs=Object.keys(S.tot).filter(p=>S.tot[p]===lo).map(p=>nm(S,p)).join(' & ');
     addLog(S,`Das Ziel von ${S.goal} Punkten ist erreicht. ${champs} gewinnt das Langzeitspiel!`);
   }
 }
-function penalty(S,p){const c=draw(S);if(c==null)return;const i=place(S.hands[p],c);hil(S,[[p,i]])}
+function penalty(S,p){const c=draw(S);if(c==null)return;const i=place(S.hands[p],c);hil(S,[[p,i]]);mv(S,'deck',hl_(p,i),c,0,p,350)}
 function cell(S,p,s){const h=S.hands[p];return h&&Number.isInteger(s)&&s>=0&&s<h.length?h[s]:undefined}
 function apply(S,pid,a){
   const seated=S.seats.includes(pid);if(!seated)return;
@@ -315,75 +348,80 @@ function apply(S,pid,a){
   case 'ready':
     if(S.ph!=='setup'||S.ready.includes(pid))return;
     S.ready.push(pid);
-    if(S.seats.every(p=>S.ready.includes(p))){S.ph='play';addLog(S,`Los geht's! ${nm(S,S.seats[S.cur])} beginnt.`)}
+    if(S.seats.every(p=>S.ready.includes(p))){S.ph='play';addLog(S,`Los geht's! ${nm(S,S.seats[S.cur])} beginnt.`);fxp(S,{k:'ban',t:"Los geht's!",x:`${nm(S,S.seats[S.cur])} beginnt`,s:1})}
     return;
   case 'draw':{
     if(!isCur||S.tp!=='start')return;const c=draw(S);if(c==null){addLog(S,'Der Stapel ist leer.');return}
-    S.pend=c;S.tp='drawn';return}
+    S.pend=c;S.tp='drawn';mv(S,'deck','pend',c,0,pid);return}
   case 'take':
     if(!isCur||S.tp!=='start'||!S.disc.length)return;
-    S.pend=S.disc.pop();S.tp='took';S.lock=true;return;
+    S.pend=S.disc.pop();S.tp='took';S.lock=true;mv(S,'disc','pend',S.pend,1);return;
   case 'cabo':
     if(!isCur||S.tp!=='start'||S.cabo)return;
-    S.cabo=pid;addLog(S,`${n} ruft GABO! Alle anderen haben noch einen Zug.`);nextTurn(S);return;
+    S.cabo=pid;addLog(S,`${n} ruft GABO! Alle anderen haben noch einen Zug.`);fxp(S,{k:'ban',t:'GABO!',x:`${n} ruft – letzte Runde`});nextTurn(S);return;
   case 'swap':{
     if(!isCur||!['drawn','took','a6'].includes(S.tp)||S.pend==null)return;
     const s=a.s;const has=H.some(c=>c!=null);
-    if(s===-1){if(has)return;const i=place(H,S.pend);hil(S,[[pid,i]]);addLog(S,`${n} nimmt eine Karte auf.`);nextTurn(S);return}
+    if(s===-1){if(has)return;const i=place(H,S.pend);hil(S,[[pid,i]]);mv(S,'pend',hl_(pid,i),S.pend,S.tp==='took',pid);addLog(S,`${n} nimmt eine Karte auf.`);nextTurn(S);return}
     const old=cell(S,pid,s);if(old==null)return;
+    mv(S,'pend',hl_(pid,s),S.pend,S.tp==='took',pid);mv(S,hl_(pid,s),'disc',old,1,null,60);
     H[s]=S.pend;toDisc(S,old);hil(S,[[pid,s]]);
     addLog(S,S.tp==='took'?`${n} nimmt ${cname(S.pend)} von der Ablage und legt ${cname(old)} ab.`:`${n} tauscht eine Karte und legt ${cname(old)} ab.`);
     nextTurn(S);return}
   case 'discard':{
-    if(!isCur||S.tp!=='drawn')return;const c=S.pend;S.pend=null;toDisc(S,c);
+    if(!isCur||S.tp!=='drawn')return;const c=S.pend;S.pend=null;toDisc(S,c);mv(S,'pend','disc',c,1);
     const ab=abil(c);addLog(S,`${n} legt ${cname(c)} ab${ab?' und darf: '+ABTXT[ab]:''}.`);
     if(!ab){nextTurn(S);return}
-    if(ab==='a6'){const nc=draw(S);if(nc==null){nextTurn(S);return}S.pend=nc;S.tp='a6';return}
+    if(ab==='a6'){const nc=draw(S);if(nc==null){nextTurn(S);return}S.pend=nc;S.tp='a6';mv(S,'deck','pend',nc,0,pid,450);return}
     S.tp=ab;return}
   case 'pass':
     if(!isCur||!['a4','a5','a78','a910','aJ','aQ','aQ2'].includes(S.tp))return;
     addLog(S,S.tp==='aQ2'?`${n} tauscht nicht.`:`${n} verzichtet auf die Fähigkeit.`);nextTurn(S);return;
   case 'shuf':
     if(!isCur||S.tp!=='a4'||!opp(a.p))return;
-    shuffle(S.hands[a.p]);hil(S,S.hands[a.p].map((_,i)=>[a.p,i]));
+    shuffle(S.hands[a.p]);hil(S,S.hands[a.p].map((_,i)=>[a.p,i]));fxp(S,{k:'shuf',p:a.p});
     addLog(S,`${n} mischt die Karten von ${nm(S,a.p)}.`);nextTurn(S);return;
   case 'skipP':
     if(!isCur||S.tp!=='a5'||!opp(a.p))return;
-    if(!S.skip.includes(a.p))S.skip.push(a.p);addLog(S,`${nm(S,a.p)} muss den nächsten Zug aussetzen.`);nextTurn(S);return;
+    if(!S.skip.includes(a.p))S.skip.push(a.p);addLog(S,`${nm(S,a.p)} muss den nächsten Zug aussetzen.`);fxp(S,{k:'ban',t:`${nm(S,a.p)} setzt aus`,s:1});nextTurn(S);return;
   case 'peek':{
     if(!isCur)return;const ok=(S.tp==='a78'&&a.p===pid)||(S.tp==='a910'&&opp(a.p));
     if(!ok||cell(S,a.p,a.s)==null)return;
-    hil(S,[[a.p,a.s]]);addLog(S,a.p===pid?`${n} schaut sich eine eigene Karte an.`:`${n} schaut sich eine Karte von ${nm(S,a.p)} an.`);nextTurn(S);return}
+    hil(S,[[a.p,a.s]]);fxp(S,{k:'lift',l:hl_(a.p,a.s)});addLog(S,a.p===pid?`${n} schaut sich eine eigene Karte an.`:`${n} schaut sich eine Karte von ${nm(S,a.p)} an.`);nextTurn(S);return}
   case 'jswap':{
     if(!isCur||S.tp!=='aJ'||!Array.isArray(a.a)||!Array.isArray(a.b))return;
     const [p1,s1]=a.a,[p2,s2]=a.b;
     if(!S.seats.includes(p1)||!S.seats.includes(p2)||p1===p2||(p1===pid&&p2===pid))return;
     if(cell(S,p1,s1)==null||cell(S,p2,s2)==null)return;
+    mv(S,hl_(p1,s1),hl_(p2,s2),null,0);mv(S,hl_(p2,s2),hl_(p1,s1),null,0);
     const t=S.hands[p1][s1];S.hands[p1][s1]=S.hands[p2][s2];S.hands[p2][s2]=t;
     hil(S,[[p1,s1],[p2,s2]]);addLog(S,`${n} tauscht mit dem Buben eine Karte von ${nm(S,p1)} mit einer von ${nm(S,p2)}.`);nextTurn(S);return}
   case 'qpeek':
     if(!isCur||S.tp!=='aQ'||!opp(a.p)||cell(S,a.p,a.s)==null)return;
-    S.qs=[a.p,a.s];S.tp='aQ2';hil(S,[[a.p,a.s]]);addLog(S,`${n} schaut sich mit der Dame eine Karte von ${nm(S,a.p)} an.`);return;
+    S.qs=[a.p,a.s];S.tp='aQ2';hil(S,[[a.p,a.s]]);fxp(S,{k:'lift',l:hl_(a.p,a.s)});addLog(S,`${n} schaut sich mit der Dame eine Karte von ${nm(S,a.p)} an.`);return;
   case 'qswap':{
     if(!isCur||S.tp!=='aQ2'||!S.qs)return;const [qp,qs]=S.qs;
     if(!S.seats.includes(a.p)||a.p===qp||cell(S,a.p,a.s)==null||cell(S,qp,qs)==null)return;
+    mv(S,hl_(qp,qs),hl_(a.p,a.s),S.hands[qp][qs],0,pid);mv(S,hl_(a.p,a.s),hl_(qp,qs),null,0);
     const t=S.hands[qp][qs];S.hands[qp][qs]=S.hands[a.p][a.s];S.hands[a.p][a.s]=t;
     hil(S,[[qp,qs],[a.p,a.s]]);addLog(S,`${n} tauscht die Karte von ${nm(S,qp)} mit einer von ${nm(S,a.p)}.`);nextTurn(S);return}
   case 'snap':{
     if(S.ph!=='play'||!S.disc.length||!S.seats.includes(a.p))return;
     const c=cell(S,a.p,a.s);if(c==null)return;const top=S.disc[S.disc.length-1];
     const whose=a.p===pid?'':` von ${nm(S,a.p)}`;
-    if(S.lock){flash(S,a.p,a.s,c);penalty(S,pid);addLog(S,`${n} war zu spät mit ${cname(c)}${whose}: Strafkarte!`);return}
+    if(S.lock){flash(S,a.p,a.s,c);fxp(S,{k:'shake',l:hl_(a.p,a.s)});penalty(S,pid);addLog(S,`${n} war zu spät mit ${cname(c)}${whose}: Strafkarte!`);return}
     if(rk(c)===rk(top)){
+      mv(S,hl_(a.p,a.s),'disc',c,1);fxp(S,{k:'ban',t:'Treffer!',x:`${n} wirft ${cname(c)} zwischen`,s:1});
       S.hands[a.p][a.s]=null;S.disc.push(c);S.lock=true;
       addLog(S,`${n} wirft ${cname(c)}${whose} zwischen!`);
       if(a.p!==pid&&H.some(x=>x!=null))S.gives.push({f:pid,t:a.p,s:a.s});
-    }else{flash(S,a.p,a.s,c);penalty(S,pid);addLog(S,`${n} lag falsch (${cname(c)}${whose}): Strafkarte!`)}
+    }else{flash(S,a.p,a.s,c);fxp(S,{k:'shake',l:hl_(a.p,a.s)});penalty(S,pid);addLog(S,`${n} lag falsch (${cname(c)}${whose}): Strafkarte!`)}
     return}
   case 'give':{
     const gi=S.gives.findIndex(g=>g.f===pid);if(gi<0)return;const g=S.gives[gi];
     const c=cell(S,pid,a.s);if(c==null)return;H[a.s]=null;
     const th=S.hands[g.t];let i=g.s;if(th[i]==null)th[i]=c;else i=place(th,c);
+    mv(S,hl_(pid,a.s),hl_(g.t,i),null,0);
     S.gives.splice(gi,1);hil(S,[[g.t,i]]);addLog(S,`${n} gibt ${nm(S,g.t)} eine Karte.`);return}
   }
 }
@@ -433,9 +471,9 @@ function broadcast(){
   for(const c of clients.values())if(c.conn.open){try{c.conn.send(msg)}catch(e){}}
   render();
 }
-function hostDo(fn){if(!isHost||!H)return;fn(H);H.v++;broadcast()}
+function hostDo(fn){if(!isHost||!H)return;act(H,()=>fn(H));H.v++;broadcast()}
 function send(a){
-  if(isHost){try{apply(H,PID,a)}catch(e){console.error(e)}H.v++;broadcast();return}
+  if(isHost){try{act(H,()=>apply(H,PID,a))}catch(e){console.error(e)}H.v++;broadcast();return}
   if(hostConn&&hostConn.open){try{hostConn.send({type:'act',a})}catch(e){}}
   else flashNote('Keine Verbindung zum Gastgeber. Einen Moment …');
   render();
@@ -510,7 +548,7 @@ function onHostData(conn,m){
   if(m.type==='act'){
     const pid=conn._pid;const a=m.a;
     if(!pid||!clients.has(pid)||!a||typeof a!=='object'||typeof a.t!=='string')return;
-    try{apply(H,pid,a)}catch(e){console.error(e)}
+    try{act(H,()=>apply(H,pid,a))}catch(e){console.error(e)}
     H.v++;broadcast();
   }
 }
@@ -601,13 +639,15 @@ function cardUp(S,p,s,c){
 function handHTML(S,p){
   const h=S.hands[p]||[];const hlOn=S.hl&&timed('h',S.hl.id,3000);
   return h.map((c,s)=>{
-    if(c==null)return cardHTML(null,{empty:true});
+    const loc=hl_(p,s);
+    if(c==null)return cardHTML(null,{empty:true,loc});
     const up=cardUp(S,p,s,c);const id=up==='fl'?S.fl.c:c;
     const cl=clickable(S,p,s,c);
-    let cls=cl?'pick':'';
+    let cls=cl?'pick':'';let st='';
+    if(up){const k=loc+':'+id;upNow.add(k);if(!upPrev.has(k)){cls+=' flip';if(S.ph==='end')st=`animation-delay:${(S.seats.indexOf(p)*4+s)*70}ms`}}
     if(jSel&&jSel[0]===p&&jSel[1]===s)cls+=' sel';
     if(hlOn&&S.hl.c.some(x=>x[0]===p&&x[1]===s))cls+=' hl';
-    return cardHTML(id,{up:!!up,p,s,click:cl,cls});
+    return cardHTML(id,{up:!!up,p,s,click:cl,cls,loc,st});
   }).join('');
 }
 function prompt(S){
@@ -653,13 +693,14 @@ function prompt(S){
 function pilesHTML(S){
   const top=S.disc.length?S.disc[S.disc.length-1]:null;const cp=S.seats[S.cur];
   const canDraw=myTurn()&&S.tp==='start'&&!snapArmed;
-  const deck=`<div class="pile">${S.deck.length?(canDraw?`<button type="button" class="card back stack pick" data-act="draw" aria-label="Stapel"></button>`:`<div class="card back stack"></div>`):cardHTML(null,{empty:true})}Stapel · ${S.deck.length}</div>`;
+  const deck=`<div class="pile">${S.deck.length?(canDraw?`<button type="button" class="card back stack pick" data-act="draw" data-loc="deck" aria-label="Stapel"></button>`:`<div class="card back stack" data-loc="deck"></div>`):cardHTML(null,{empty:true,loc:'deck'})}Stapel · ${S.deck.length}</div>`;
   const canTake=canDraw&&top!=null;
-  let dc=top==null?cardHTML(null,{empty:true}):cardHTML(top,{up:true,cls:canTake?'pick':''});
+  let dc=top==null?cardHTML(null,{empty:true,loc:'disc'}):cardHTML(top,{up:true,cls:canTake?'pick':'',loc:'disc'});
   if(canTake)dc=dc.replace('<div','<button type="button" data-act="take"').replace(/<\/div>$/,'</button>');
-  const disc=`<div class="pile">${dc}Ablage${S.lock&&S.ph==='play'?' · gesperrt':''}</div>`;
+  const under=S.disc.length>1?cardHTML(S.disc[S.disc.length-2],{up:true,cls:'under'}):'';
+  const disc=`<div class="pile"><div class="dstack">${under}${dc}</div>Ablage${S.lock&&S.ph==='play'?' · gesperrt':''}</div>`;
   let pend='';
-  if(S.ph==='play'&&S.pend!=null){const up=S.tp==='took'||(cp===PID&&(S.tp==='drawn'||S.tp==='a6'));pend=`<div class="pile">${cardHTML(S.pend,{up})}${cp===PID?'Deine Karte':esc(nm(S,cp))+' hält'}</div>`}
+  if(S.ph==='play'&&S.pend!=null){const up=S.tp==='took'||(cp===PID&&(S.tp==='drawn'||S.tp==='a6'));pend=`<div class="pile">${cardHTML(S.pend,{up,loc:'pend'})}${cp===PID?'Deine Karte':esc(nm(S,cp))+' hält'}</div>`}
   return `<div class="piles">${deck}${disc}${pend}</div>`;
 }
 function statusOf(S,p){
@@ -718,12 +759,13 @@ function resultsHTML(S){
 function render(){
   const el=$('#game');const S=G;if(!S)return;
   if(document.activeElement&&document.activeElement.id==='goalIn')return;
+  const prevRects=snapRects();upNow=new Set();
   if(S.rd!==seenRd){seenRd=S.rd;setupSeen=new Set();jSel=null;snapArmed=false}
   if(S.ph!=='play')snapArmed=false;
   if(!(myTurn()&&S.tp==='aJ'))jSel=null;
   for(const [k,v] of peeks)if(v.until<Date.now())peeks.delete(k);
   $('#ticker').innerHTML=tickerHTML(S);
-  if(S.ph==='lobby'){el.innerHTML=lobbyHTML(S);return}
+  if(S.ph==='lobby'){el.innerHTML=lobbyHTML(S);lastFx=S.fx?S.fx.id:0;return}
   const seated=S.seats.includes(PID);
   const i0=seated?S.seats.indexOf(PID):-1;
   const others=S.seats.map((_,k)=>S.seats[(i0+1+k)%S.seats.length]).filter(p=>p!==PID);
@@ -736,6 +778,62 @@ function render(){
     <div class="opps ${snapArmed?'snapping':''}">${others.map(p=>seatHTML(S,p,false)).join('')}</div>
     <div class="lower"><div class="panel"><h3>Verlauf</h3><ul class="log">${S.log.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>
     <div class="panel"><h3>${S.goal>0?`Rennen bis ${fmt(S.goal)} Punkte`:'Punktestand'}</h3>${scoreHTML(S)}</div></div>`;
+  upPrev=upNow;
+  afterRender(S,prevRects);
+}
+/* ---------- animations ---------- */
+let upPrev=new Set(),upNow=new Set(),lastFx=null,lastTurn='';
+const hideUntil=new Map(),effects=new Map();
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const okLoc=l=>typeof l==='string'&&/^(deck|disc|pend|h:[a-z0-9]{6,16}:\d{1,2})$/.test(l);
+const locEl=l=>document.querySelector(`#game [data-loc="${l}"]`);
+function snapRects(){const m=new Map();for(const e of document.querySelectorAll('#game [data-loc]')){const r=e.getBoundingClientRect();if(r.width)m.set(e.dataset.loc,r)}return m}
+function afterRender(S,prev){
+  const now=Date.now();
+  for(const [l,t] of hideUntil){if(t<now){hideUntil.delete(l);continue}const e=locEl(l);if(e)e.style.opacity='0'}
+  for(const [l,o] of effects){if(o.until<now){effects.delete(l);continue}const e=l==='@shuf'?null:locEl(l);if(e)e.classList.add(o.cls)}
+  const tk=`${S.rd}:${S.ph}:${S.cur}`;
+  if(S.ph==='play'&&tk!==lastTurn){
+    const first=lastTurn==='';lastTurn=tk;
+    if(!first&&!RM){const h=document.querySelector('#game .hero');if(h)h.classList.add('turnIn');const t=document.querySelector('#game .seat.turn');if(t)t.classList.add('pulse');
+      if(myTurn()&&!(S.fx&&S.fx.id!==lastFx&&S.fx.l.some(x=>x.k==='ban')))banner({t:'Du bist dran',s:1,dl:1100});}
+  }else if(S.ph!=='play')lastTurn=tk;
+  const fx=S.fx;if(!fx||fx.id===lastFx)return;
+  const first=lastFx===null;lastFx=fx.id;if(first||RM||!Array.isArray(fx.l))return;
+  for(const it of fx.l){
+    if(!it||typeof it!=='object')continue;
+    if(it.k==='mv')fly(it,prev);
+    else if(it.k==='ban')banner(it);
+    else if(it.k==='lift'||it.k==='shake'){if(okLoc(it.l)){effects.set(it.l,{cls:it.k,until:Date.now()+(it.k==='lift'?1400:1000)});const e=locEl(it.l);if(e)e.classList.add(it.k)}}
+    else if(it.k==='shuf'&&okPid(it.p)){for(const e of document.querySelectorAll(`#game [data-loc^="h:${it.p}:"]`)){e.classList.add('shuf')}}
+  }
+}
+function fly(it,prev){
+  if(!okLoc(it.f)||!okLoc(it.t))return;
+  const c=Number.isInteger(it.c)&&it.c>=0&&it.c<54?it.c:null;
+  const d=Math.max(0,Math.min(5000,Number(it.d)||0)),dur=520;
+  const toEl=locEl(it.t),fromEl=locEl(it.f);
+  const fr=prev.get(it.f)||(fromEl&&fromEl.getBoundingClientRect());
+  const tr=(toEl&&toEl.getBoundingClientRect())||prev.get(it.t);
+  if(!fr||!tr||!fr.width||!tr.width)return;
+  const up=c!=null&&(it.u===1||it.m===PID);
+  const until=Date.now()+d+dur+40;hideUntil.set(it.t,Math.max(hideUntil.get(it.t)||0,until));if(toEl)toEl.style.opacity='0';
+  setTimeout(()=>{
+  const tmp=document.createElement('div');tmp.innerHTML=cardHTML(up?c:null,{up});
+  const e=tmp.firstElementChild;e.classList.add('fly');
+  e.style.cssText+=`;left:${fr.left}px;top:${fr.top}px;width:${fr.width}px;--w:${fr.width}px`;
+  document.body.appendChild(e);
+  const dx=tr.left-fr.left,dy=tr.top-fr.top,sc=tr.width/fr.width;
+  const a=e.animate([{transform:'translate(0,0) scale(1)'},{transform:`translate(${dx*.5}px,${dy*.5-40}px) scale(${(1+sc)/2*1.1}) rotate(5deg)`,offset:.5},{transform:`translate(${dx}px,${dy}px) scale(${sc})`}],{duration:dur,easing:'cubic-bezier(.3,.65,.25,1)',fill:'both'});
+  a.onfinish=()=>{e.remove();if((hideUntil.get(it.t)||0)<=Date.now()+60){hideUntil.delete(it.t);const t=locEl(it.t);if(t){t.style.opacity='';if(it.t==='disc')t.classList.add('pop')}}};
+  },d);
+}
+function banner(it){
+  const b=document.createElement('div');b.className='banner'+(it.s?' sm':'');
+  const dl=Math.max(800,Math.min(4000,Number(it.dl)||(it.s?1300:1700)));
+  b.innerHTML=`<div style="--bd:${dl}ms"><b>${esc(String(it.t||'').slice(0,40))}</b>${it.x?`<span>${esc(String(it.x).slice(0,80))}</span>`:''}</div>`;
+  const prevB=document.querySelector('.banner');if(prevB)prevB.remove();
+  document.body.appendChild(b);setTimeout(()=>b.remove(),dl+50);
 }
 
 /* ---------- input ---------- */
